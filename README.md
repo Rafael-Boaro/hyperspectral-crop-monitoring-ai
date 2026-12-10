@@ -44,6 +44,28 @@ Esse formato gera cubos de dados multidimensionais (*Data Cubes*) de altissima d
 [ Dashboard Analitico ] --------------> (Mapas de estresse hidrico e recomendacao de manejo)
 ```
 
+## Baseline Implementado (LightGBM em CPU)
+
+Alem da arquitetura proposta acima, o repositorio traz um baseline supervisionado que roda 100% em CPU e valida o fluxo de ponta a ponta com o dataset publico Indian Pines (AVIRIS, 200 bandas). Os GeoTIFFs oficiais OSE-HS01/HS02 entram apenas trocando o YAML do sensor em `configs/`.
+
+```
+cubo (H, W, B) --> limpeza (NaN/inf/negativos) --> NDVI, NDWI, NDRE, SAVI (spyndex)
+  --> media espacial 3x3 --> tabela (linha, coluna, classe, features) em parquet
+  --> blocos espaciais 32x32 + GroupKFold --> LightGBM --> metricas + mapa 2D
+```
+
+Decisao relevante: a validacao usa blocos geograficos inteiros por fold (`GroupKFold` sobre `block_id`), porque a media 3x3 e a autocorrelacao espacial tornam pixels vizinhos quase identicos e inflariam as metricas num split aleatorio.
+
+Resultado verificado no Indian Pines (CV espacial, 5 folds, media): OA 0.597, AA 0.599, Macro-F1 0.502, Kappa 0.521. Mapa em `outputs/mapa_predito.png`. Limitacao conhecida: com apenas 22 blocos, algumas classes raras ficam fora do treino em certos folds.
+
+Execucao rapida (detalhes em `SETUP_E_GUIA.md`):
+
+```bash
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+python run_pipeline.py
+```
+
 ## Tecnologias e Ferramentas
 
 | Camada | Tecnologia | Finalidade |
