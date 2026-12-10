@@ -1,0 +1,64 @@
+# Configuração do sensor/dataset de teste: AVIRIS Indian Pines (corrected, 200 bandas)
+# Todos os caminhos são relativos à raiz do projeto.
+sensor: indian_pines
+
+input:
+  format: mat                                  # mat | geotiff
+  cube_path: data/raw/Indian_pines_corrected.mat
+  cube_key: indian_pines_corrected             # chave dentro do .mat (só para format: mat)
+  gt_path: data/raw/Indian_pines_gt.mat
+  gt_key: indian_pines_gt
+  reflectance_scale: 10000.0                   # divide o cubo por este valor (Indian Pines vem em ~0..10000)
+  download:                                    # usado por: python run_pipeline.py --stage download
+    - url: https://huggingface.co/datasets/danaroth/indian_pines/resolve/main/Indian_pines_corrected.mat
+      dest: data/raw/Indian_pines_corrected.mat
+    - url: https://huggingface.co/datasets/danaroth/indian_pines/resolve/main/Indian_pines_gt.mat
+      dest: data/raw/Indian_pines_gt.mat
+
+# Comprimentos de onda (nm) de cada banda do cubo.
+# Indian Pines original: 220 bandas, ~400-2500 nm. A versão "corrected" removeu 20 bandas de
+# absorção de água (104-108, 150-163, 220; índices 1-based), restando 200.
+wavelengths:
+  mode: linspace                               # linspace | list
+  start_nm: 400.0
+  stop_nm: 2500.0
+  n_original: 220
+  removed_bands_1based: [104, 105, 106, 107, 108, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 220]
+  # values_nm: [...]                           # use com mode: list (um valor por banda)
+
+# Comprimentos de onda alvo (nm) para os índices espectrais -> banda mais próxima.
+target_bands_nm:
+  red: 670
+  green: 550
+  nir: 800
+  rededge: 720
+
+indices: [NDVI, NDWI, NDRE, SAVI]
+savi_L: 0.5
+
+preprocess:
+  spatial_mean_window: 3                       # média espacial 3x3 (uniform_filter) no cubo 3D
+
+paths:
+  dataset: data/processed/dataset_pronto.parquet
+  meta: data/processed/dataset_meta.json
+  model: models/lgbm_baseline.txt
+  map_png: outputs/mapa_predito.png
+  metrics_json: outputs/metricas_cv.json
+
+split:
+  block_size: 32                               # tile espacial de 32x32 pixels
+  n_splits: 5                                  # GroupKFold sobre block_id
+
+lightgbm:
+  # class_weight='balanced', n_jobs=-1 e random_state=42 são fixados em train_lgbm.py
+  n_estimators: 300
+  learning_rate: 0.05
+  num_leaves: 31
+  max_depth: -1
+  min_child_samples: 10
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.5
+  reg_lambda: 1.0
+  verbose: -1

@@ -1,0 +1,49 @@
+# TEMPLATE para o GeoTIFF oficial OSE-HS02 (STAR.VISION 2026, Track 3).
+# Valores marcados com TODO precisam ser conferidos na documentação oficial quando os dados saírem.
+sensor: ose_hs02
+
+input:
+  format: geotiff
+  cube_path: data/raw/OSE-HS02.tif             # TODO: nome real do arquivo
+  gt_path: data/raw/OSE-HS02_labels.tif        # TODO: GeoTIFF de 1 banda com rótulos (0 = sem rótulo)
+  reflectance_scale: 1.0                       # TODO: 10000.0 se o produto vier em reflectância*10000
+  download: []
+
+wavelengths:
+  mode: list                                   # TODO: preencher com o comprimento de onda de cada banda
+  values_nm: []                                # TODO: ex.: [400.0, 405.0, ...] (len == nº de bandas)
+
+target_bands_nm:
+  red: 670
+  green: 550
+  nir: 800
+  rededge: 720
+
+indices: [NDVI, NDWI, NDRE, SAVI]
+savi_L: 0.5
+
+preprocess:
+  spatial_mean_window: 3
+
+paths:
+  dataset: data/processed/dataset_ose_hs02.parquet
+  meta: data/processed/dataset_ose_hs02_meta.json
+  model: models/lgbm_ose_hs02.txt
+  map_png: outputs/mapa_predito_ose_hs02.png
+  metrics_json: outputs/metricas_cv_ose_hs02.json
+
+split:
+  block_size: 32                               # TODO: ajustar à resolução/tamanho da cena
+  n_splits: 5
+
+lightgbm:
+  n_estimators: 300
+  learning_rate: 0.05
+  num_leaves: 31
+  max_depth: -1
+  min_child_samples: 10
+  subsample: 0.8
+  subsample_freq: 1
+  colsample_bytree: 0.5
+  reg_lambda: 1.0
+  verbose: -1
