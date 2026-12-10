@@ -1,0 +1,52 @@
+# Segredos e ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# Ambientes virtuais
+venv/
+.venv/
+
+# Dados e artefatos regeneraveis pelo pipeline (python run_pipeline.py)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+models/*
+!models/.gitkeep
+outputs/*
+!outputs/mapa_predito.png
+!outputs/metricas_cv.json
+
+# Bancos locais e dumps
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+
+# Notebooks e cache
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+
+# Sistema (Windows/Linux/macOS)
+.DS_Store
+Thumbs.db
+Desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+*~
+.fuse_hidden*
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+
+# Logs e temporarios
+*.log
+tmp/

@@ -1,0 +1,14 @@
+numpy
+pandas
+scipy
+pyarrow
+rasterio
+rioxarray
+spectral
+spyndex
+lightgbm
+scikit-learn
+optuna
+pyyaml
+matplotlib
+requests
