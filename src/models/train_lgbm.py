@@ -36,7 +36,7 @@ def run_training(cfg: dict, make_map: bool = True) -> dict:
         m = compute_metrics(y[va], oof[va], n_classes)
         fold_metrics.append(m)
         missing = n_classes - len(clf.classes_)
-        note = f" (⚠ {missing} classe(s) ausente(s) no treino do fold)" if missing else ""
+        note = f" (AVISO: {missing} classe(s) ausente(s) no treino do fold)" if missing else ""
         print(f"[train] fold {k}: treino={len(tr)} val={len(va)} | {format_metrics(m)}{note}")
 
     mean = {key: float(np.mean([m[key] for m in fold_metrics])) for key in fold_metrics[0]}
