@@ -8,7 +8,7 @@ Pipeline em Python (CPU) que transforma cubos hiperespectrais em classificação
 
 ## Apresentação e Documento do Projeto
 
-A apresentação oficial da proposta submetida à competição **AI4SDGs 2026 (Track 3)** — *AgriSpectrum 3D: Edge-ready hyperspectral crop intelligence from orbit to farm* (Team Código R — Rafael Paolielo Boaro e Renan Azarias) — está disponível no repositório:
+A apresentação oficial da proposta submetida à competição **AI4SDGs 2026 (Track 3)** — *AgriSpectrum 3D: Edge-ready hyperspectral crop intelligence from orbit to farm* (Team Código R — Rafael Paolielo Boaro e Renan Azarias) está disponível no repositório:
 
 - **Documento completo em PDF (12 slides):** [docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf](docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf)
 
