@@ -1,108 +1,124 @@
 # AI4SDGs Space AI Solution - Hyperspectral Crop Monitoring
 
-Arquitetura de dados espaciais e pipeline de visao computacional com dados de satelite hiperespectrais para monitoramento agricola de precisao, desenvolvido para a competicao global AI4SDGs.
+Pipeline em Python (CPU) que transforma cubos hiperespectrais em classificação de cobertura agrícola, com validação espacial que evita resultados inflados por vazamento entre pixels vizinhos. Desenvolvido pela equipe Código R para a competição AI4SDGs 2026, Track 3.
 
 **Equipe:** Codigo R (Team ID: AI4SDGs-122)  
 **Trilha:** Track 3 - Hyperspectral Crop Monitoring  
-**Papel:** Lider Tecnico (Team Leader) e Engenheiro de Dados / Engenheiro de IA  
+**Papel:** Lider Tecnico (Team Leader) e Engenheiro de Dados / Engenheiro de IA
 
----
+## Contexto e Problema
 
-## Visao geral
+A competição AI4SDGs 2026, promovida pela Agência Espacial Brasileira (AEB), STAR.VISION e Orbital Space Environment (OSE), propõe o monitoramento agrícola de precisão com imagens hiperespectrais, alinhado aos Objetivos de Desenvolvimento Sustentável da ONU. Sensores hiperespectrais capturam centenas de bandas estreitas e contíguas, o que gera cubos de dados `(altura, largura, bandas)` com desafios específicos:
 
-Este repositorio documenta a arquitetura de engenharia de dados e a solucao de inteligencia artificial desenvolvida pela equipe **Codigo R** para a competicao internacional **AI4SDGs 2026**, promovida em parceria pela Agencia Espacial Brasileira (AEB), STAR.VISION e Orbital Space Environment (OSE).
+- **Redundância espectral:** bandas vizinhas são altamente correlacionadas, e é preciso reduzir dimensionalidade sem perder assinaturas sutis.
+- **Autocorrelação espacial:** pixels vizinhos são quase idênticos, então uma validação com divisão aleatória mistura treino e teste e superestima a qualidade do modelo.
+- **Parâmetros do sensor ainda indisponíveis:** os comprimentos de onda e a escala dos GeoTIFFs oficiais OSE-HS01/HS02 não constam no material disponível, e o código precisa funcionar antes de recebê-los.
 
-O objetivo do projeto e estruturar uma esteira escalavel de processamento e modelagem preditiva sobre imagens orbitais hiperespectrais cobrindo mais de **10.000 km² de lavouras reais**, viabilizando a deteccao precoce de anomalias na vegetacao, estresse hidrico e deficiencias nutricionais em conformidade com os Objetivos de Desenvolvimento Sustentavel (ODS/SDGs da ONU).
+## Solução Proposta
 
-## O Desafio Tecnico (Engenharia de Dados Hiperespectrais)
+Como os GeoTIFFs oficiais ainda não foram usados, o fluxo foi construído e validado com o dataset público **Indian Pines** (AVIRIS, 200 bandas, 16 classes). A troca para os dados da OSE é feita apenas editando o YAML do sensor em `configs/`, sem alterar o código.
 
-Diferente de imagens multiespectrais convencionais (que capturam poucas bandas largas como Vermelho, Verde, Azul e Infravermelho Proximo), sensores hiperespectrais capturam centenas de bandas espectrais estreitas e contiguas ao longo do espectro eletromagnetico (VNIR e SWIR).
-
-Esse formato gera cubos de dados multidimensionais (*Data Cubes*) de altissima densidade volumetrica, trazendo desafios criticos:
-- **Redundancia espectral e correlacao entre bandas:** Necessidade de tecnicas de reducao de dimensionalidade sem perda de assinaturas biologicas sutis.
-- **Data Quality e mitigacao de ruidos atmosfericos:** Remocao de bandas com alta absorcao de vapor d'agua e atenuacao de espalhamento de particulas.
-- **Alinhamento e Ground Truth:** Registro espacial preciso entre as coordenadas do sensor orbital e os dados terrestres de colheita.
-
-## Arquitetura do Pipeline Proposto
-
-```
-[ Sensor Hiperespectral OSE ]
-              |
-              v
-[ Ingestao & Calibracao Radiometrica ] --> (Rasterio / GDAL)
-              |
-              v
-[ Limpeza Espectral & QA ] -----------> (Mascara de nuvens, remocao de bandas ruidosas)
-              |
-              v
-[ Feature Engineering ] --------------> (Indices biofisicos: NDVI, NDWI, PRI, SAVI)
-              |
-              v
-[ Modelagem Preditiva ] --------------> (CNNs 3D / Modelos Espaciais-Espectrais em PyTorch)
-              |
-              v
-[ Dashboard Analitico ] --------------> (Mapas de estresse hidrico e recomendacao de manejo)
+```text
+cubo (H, W, B)
+  -> limpeza (NaN, infinitos, negativos) e escala de reflectância
+  -> normalização L2 por pixel
+  -> índices espectrais (NDVI, NDWI, NDRE, SAVI) e PCA não supervisionada
+  -> média e desvio padrão em janelas 3x3 e 5x5
+  -> tabela pixel x features em Parquet (245 features)
+  -> blocos espaciais 16x16 + StratifiedGroupKFold
+  -> LightGBM -> métricas (OA, AA, Macro-F1, Kappa) + mapa 2D + importância das features
 ```
 
-## Baseline Implementado (LightGBM em CPU)
+## Problemas Resolvidos e Desafios Técnicos
 
-Alem da arquitetura proposta acima, o repositorio traz um baseline supervisionado que roda 100% em CPU e valida o fluxo de ponta a ponta com o dataset publico Indian Pines (AVIRIS, 200 bandas). Os GeoTIFFs oficiais OSE-HS01/HS02 entram apenas trocando o YAML do sensor em `configs/`.
+| Problema ou Desafio | Solução Adotada | Resultado / Benefício |
+|---|---|---|
+| Vazamento espacial inflando as métricas | Pixels agrupados em blocos (`block_id`); cada bloco fica inteiro no treino ou na validação | Métricas mais conservadoras e honestas |
+| Classes raras ausentes do treino em alguns folds | `StratifiedGroupKFold` sobre os blocos, com blocos menores (16x16, 68 blocos) | Folds mais equilibrados; o log ainda avisa quando uma classe fica ausente |
+| Efeito de brilho e iluminação nos espectros | Normalização L2 por pixel antes das demais features | Modelo recebe a forma da assinatura espectral |
+| Alta dimensionalidade e pouca informação de contexto espacial | PCA (5 componentes) e estatísticas de janela (média e desvio) sobre índices e componentes | 245 features e ganho nas métricas |
+| Dados oficiais com parâmetros desconhecidos | Sensor descrito em YAML (comprimentos de onda, escala, alvos de banda, caminhos) | Troca de sensor sem editar o código Python |
+| Nomenclatura divergente da biblioteca de índices (NDRE vira `NDREI` em `spyndex`) | Alias aplicado automaticamente no código | Índice calculado sem intervenção manual |
 
-```
-cubo (H, W, B) --> limpeza (NaN/inf/negativos) --> NDVI, NDWI, NDRE, SAVI (spyndex)
-  --> media espacial 3x3 --> tabela (linha, coluna, classe, features) em parquet
-  --> blocos espaciais 32x32 + GroupKFold --> LightGBM --> metricas + mapa 2D
-```
+## Funcionalidades
 
-Decisao relevante: a validacao usa blocos geograficos inteiros por fold (`GroupKFold` sobre `block_id`), porque a media 3x3 e a autocorrelacao espacial tornam pixels vizinhos quase identicos e inflariam as metricas num split aleatorio.
+- Leitura de cubos `.mat` e GeoTIFF multibanda, com download automático configurável por YAML.
+- ETL com limpeza, índices espectrais, PCA e estatísticas de janela, salvo em Parquet.
+- Validação cruzada espacial com métricas OA, AA, Macro-F1 e Kappa por fold, média e desvio padrão.
+- Modelo final em LightGBM com `class_weight='balanced'`, salvo em `models/`.
+- Mapa PNG com três painéis: verdade-terreno, predição out-of-fold e predição da cena inteira.
+- Exportação das 30 features mais importantes em CSV.
+- Orquestrador por estágios: `download`, `etl` e `train`.
 
-Resultado verificado no Indian Pines (CV espacial, 5 folds, media): OA 0.597, AA 0.599, Macro-F1 0.502, Kappa 0.521. Mapa em `outputs/mapa_predito.png`. Limitacao conhecida: com apenas 22 blocos, algumas classes raras ficam fora do treino em certos folds.
+## Arquitetura e Tecnologias
 
-Execucao rapida (detalhes em `SETUP_E_GUIA.md`):
+| Camada | Tecnologia | Papel na Solução |
+|---|---|---|
+| Linguagem | Python 3 (ambiente testado com 3.12) | Pipeline modular em `src/` |
+| Dados e tensores | NumPy, SciPy, pandas, PyArrow | Cubos `(H, W, B)`, filtros de janela, tabela pixel x feature e armazenamento em Parquet |
+| Geoespacial | rasterio, rioxarray | Leitura de GeoTIFF multibanda e metadados geográficos |
+| Índices espectrais | spyndex | Catálogo de índices (NDVI, NDWI, NDRE, SAVI) aplicado a arrays |
+| Modelagem | LightGBM, scikit-learn | Classificador gradient boosting, PCA, `StratifiedGroupKFold` e métricas |
+| Configuração | PyYAML | Descrição de sensor, janelas, split e hiperparâmetros por arquivo |
+| Visualização | Matplotlib | Mapa temático predito |
+
+Dependências presentes em `requirements.txt` e ainda sem uso no pipeline atual: `spectral` e `optuna` (busca de hiperparâmetros, ainda não integrada).
+
+## Decisões Técnicas e Trade-offs
+
+- **LightGBM em CPU em vez de rede neural.** O pitch da equipe (`docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf`) descreve uma abordagem final com 3D-CNN. Este repositório contém o baseline supervisionado, que roda sem GPU e valida o fluxo de ponta a ponta. A 3D-CNN não está implementada aqui.
+- **Validação por blocos em vez de split aleatório.** Resulta em números menores, porém realistas, dada a autocorrelação espacial.
+- **PCA ajustada na cena inteira, sem usar rótulos.** Simplifica o fluxo, mas a transformação enxerga também pixels que depois caem na validação.
+- **Configuração por YAML.** Cada sensor tem seu arquivo, com saídas separadas para não sobrescrever os resultados do Indian Pines.
+
+## Segurança e Qualidade
+
+- `.gitignore` exclui ambientes virtuais, dados brutos e processados, modelos, logs e arquivos de segredo; apenas `mapa_predito.png` e `metricas_cv.json` ficam versionados em `outputs/`.
+- O pipeline não usa credenciais nem variáveis de ambiente.
+- Validação explícita: o ETL aborta com erro se o número de comprimentos de onda não coincidir com o número de bandas, e a validação cruzada falha se houver menos blocos que folds.
+- Não há testes automatizados.
+
+## Instalação e Execução
 
 ```bash
-python3 -m venv venv && source venv/bin/activate
+git clone https://github.com/Rafael-Boaro/hyperspectral-crop-monitoring-ai.git
+cd hyperspectral-crop-monitoring-ai
+python3 -m venv venv
+source venv/bin/activate
 pip install -r requirements.txt
 python run_pipeline.py
 ```
 
-## Tecnologias e Ferramentas
+No Windows (PowerShell), ative o ambiente com `.\venv\Scripts\Activate.ps1`; os demais comandos são os mesmos.
 
-| Camada | Tecnologia | Finalidade |
-|---|---|---|
-| Linguagem | Python 3.10+ | Desenvolvimento central dos scripts de processamento |
-| Processamento Geoespacial | GDAL, Rasterio | Manipulacao de GeoTIFFs e projecoes cartograficas |
-| Tensores e Algebra Linear | NumPy, SciPy | Operacoes matriciais sobre cubos espectrais |
-| Reducao de Dimensionalidade | Scikit-Learn (PCA, ICA) | Extracao de componentes principais espectrais |
-| Inteligencia Artificial | PyTorch | Modelagem de redes neurais convolucionais (CNN 2D/3D) |
-| Visualizacao Cartografica | Matplotlib, GeoPandas | Geracao de mapas tematicos e curvas espectrais |
-
-## Estrutura do Repositorio
-
-- `docs/`: Documentacao conceitual, resumos tecnicos e entregaveis submetidos para as fases da competicao.
-- `src/`: Scripts Python modulares para leitura de metadados, processamento de bandas e pipeline de QA.
-- `notebooks/`: Analise Exploratoria de Dados (EDA) e prototipagem de assinaturas espectrais de culturas.
-
-## Ambiente e Execucao Local
-
-Para preparar o ambiente de desenvolvimento local e executar as rotinas de processamento no Linux Mint:
+Estágios individuais e outros sensores:
 
 ```bash
-# 1. Clonar o repositorio
-git clone https://github.com/Rafael-Boaro/hyperspectral-crop-monitoring-ai.git
-cd hyperspectral-crop-monitoring-ai
-
-# 2. Criar e ativar o ambiente virtual
-python3 -m venv .venv
-source .venv/bin/activate
-
-# 3. Instalar as dependencias geoespaciais e tensores
-pip install --upgrade pip
-pip install numpy scipy rasterio scikit-learn torch matplotlib geopandas
+python run_pipeline.py --stage download
+python run_pipeline.py --stage etl
+python run_pipeline.py --stage train
+python run_pipeline.py --stage train --no-map
+python run_pipeline.py --config configs/ose_hs01.yaml
 ```
 
-## Atribuicoes de Lideranca Tecnica
+O guia detalhado, incluindo como usar os GeoTIFFs oficiais, está em [SETUP_E_GUIA.md](SETUP_E_GUIA.md). Se a instalação do `rasterio` falhar por falta de wheel, instale `gdal-bin` e `libgdal-dev` pelo gerenciador de pacotes do sistema.
 
-- Coordenacao da equipe na definicao de escopo e estrategia de dados da solucao.
-- Modelagem do fluxo de integracao e sanitizacao de tensores espaciais.
-- Documentacao de conformidade com padroes de metadados OGC e integridade de dados cientificos.
+## Configuração
+
+O projeto não usa variáveis de ambiente. Toda a configuração fica em `configs/*.yaml`:
+
+| Arquivo | Descrição |
+|---|---|
+| `configs/indian_pines.yaml` | Sensor de teste (Indian Pines), com download automático dos dados |
+| `configs/ose_hs01.yaml`, `configs/ose_hs02.yaml` | Templates para os GeoTIFFs oficiais; comprimentos de onda, escala e nomes de arquivo estão marcados como `TODO` |
+
+## Resultados e Limitações Conhecidas
+
+- **Resultados verificados (Indian Pines, validação espacial com 5 folds, média):** OA 0,824, AA 0,797, Macro-F1 0,790 e Kappa 0,798, com 245 features e 68 blocos de 16x16. O pipeline completo rodou em 42,5 s em CPU. Valores por fold em `outputs/metricas_cv.json` e mapa em `outputs/mapa_predito.png`.
+- **Comparação com o baseline anterior:** a primeira versão (bandas e índices com média 3x3, blocos 32x32, `GroupKFold`) obteve OA 0,597 e Macro-F1 0,502. As features, o tamanho de bloco e o particionador mudaram juntos, então a diferença não isola o efeito de cada mudança.
+- **Limitações conhecidas:**
+  - O código só foi executado com o Indian Pines; os GeoTIFFs oficiais OSE-HS01/HS02 ainda não foram processados.
+  - Com poucos blocos, algumas classes raras ainda ficam ausentes do treino em certos folds (ocorreu no fold 2).
+  - O painel de predição da cena inteira usa pixels vistos no treino e serve apenas para visualização.
+  - A abordagem 3D-CNN do pitch não faz parte deste repositório.
+  - Cenas de treino e teste separadas ainda não são suportadas.

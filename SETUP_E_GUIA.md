@@ -1,6 +1,6 @@
 # Código R — STAR.VISION 2026 AI4SDGs · Track 3 (Hyperspectral Crop Monitoring)
 
-Pipeline 100% CPU: **cubo hiperespectral → ETL (limpeza + índices + média 3x3) → LightGBM com CV espacial → mapa 2D**.
+Pipeline 100% CPU: **cubo hiperespectral → ETL (limpeza + normalização L2 + índices + PCA + estatísticas de janela) → LightGBM com CV espacial → mapa 2D**.
 Testado com Indian Pines; pronto para trocar pelos GeoTIFFs oficiais OSE-HS01/HS02.
 
 > Nota: o pitch da equipe está em `docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf`. Ele descreve a abordagem final com
@@ -34,7 +34,7 @@ Se o `pip install rasterio` falhar em outra máquina (sem wheel), instale `sudo 
 | `spectral` | Utilidades hiperespectrais (leitura ENVI, PCA, SAM…); reserva para exploração |
 | `spyndex` | Catálogo de índices espectrais (NDVI, NDWI, NDRE→`NDREI`, SAVI) aplicados direto em arrays |
 | `lightgbm` | Classificador gradient boosting (CPU), modelo do baseline |
-| `scikit-learn` | `GroupKFold`, métricas (confusion matrix, F1, Kappa) |
+| `scikit-learn` | `StratifiedGroupKFold`, PCA, métricas (confusion matrix, F1, Kappa) |
 | `optuna` | Busca de hiperparâmetros (ainda não ligada ao pipeline; próximo passo) |
 | `pyyaml` | Leitura dos `configs/*.yaml` |
 | `matplotlib` | Mapa PNG predito |
@@ -55,8 +55,8 @@ starvision-track3-codigo-r/
 ├── src/data/
 │   ├── loaders.py             # load_mat, load_geotiff, load_cube, load_labels, download_file
 │   ├── indices.py             # band_nearest, resolve_wavelengths, compute_indices (spyndex)
-│   ├── etl.py                 # limpeza → índices → média 3x3 → flatten → filtro classe>0 → parquet
-│   └── splits.py              # block_id (tiles) + GroupKFold
+│   ├── etl.py                 # limpeza → L2 → índices + PCA → média/desvio em janelas → flatten → filtro classe>0 → parquet
+│   └── splits.py              # block_id (tiles) + StratifiedGroupKFold
 ├── src/models/
 │   ├── train_lgbm.py          # CV espacial, métricas, modelo final, chama o mapa
 │   └── predict_map.py         # predição da cena inteira + reconstrução 2D + PNG
@@ -70,13 +70,13 @@ starvision-track3-codigo-r/
 1. Lê cubo `(H,W,B)` e divide por `reflectance_scale`.
 2. NaN/±inf → 0; valores negativos → 0.
 3. Calcula NDVI, NDWI, NDRE, SAVI com `spyndex` (banda mais próxima de Red 670, Green 550, NIR 800, RedEdge 720 nm).
-4. Concatena bandas + índices e aplica média espacial 3x3 **ainda em 3D**.
+4. Normaliza cada espectro por L2, calcula PCA (não supervisionada) e concatena bandas, índices e componentes. Em seguida aplica média espacial 3x3 e estatísticas (média e desvio) em janelas 3x3 e 5x5 **ainda em 3D**. Resultado: 245 features no Indian Pines (200 bandas, 9 índices/componentes por pixel e 36 de janela).
 5. Achata para 2D mantendo `linha`/`coluna`; remove `classe_original == 0`; `classe` vira `0..N-1`.
 6. Salva `data/processed/dataset_pronto.parquet` e `dataset_meta.json` (shape, mapeamento de classes, bandas usadas).
 
 ### Validação espacial
-Os pixels são agrupados em tiles `block_size × block_size` (`block_id`); o `GroupKFold` mantém cada tile inteiro no treino **ou** na validação,
-evitando vazamento por autocorrelação espacial (a média 3x3 faz pixels vizinhos quase idênticos). Os números serão menores que num split aleatório — e mais honestos.
+Os pixels são agrupados em tiles `block_size × block_size` (`block_id`); o `StratifiedGroupKFold` mantém cada tile inteiro no treino **ou** na validação
+e tenta equilibrar as classes entre os folds, evitando vazamento por autocorrelação espacial (as janelas fazem pixels vizinhos quase idênticos). Os números serão menores que num split aleatório — e mais honestos.
 
 ## 4. Uso diário
 
