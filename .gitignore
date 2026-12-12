@@ -21,6 +21,7 @@ models/*
 outputs/*
 !outputs/mapa_predito.png
 !outputs/metricas_cv.json
+!outputs/feature_importance.csv
 
 # Bancos locais e dumps
 *.db

@@ -110,7 +110,7 @@ Dependências presentes em `requirements.txt` e ainda sem uso no pipeline atual:
 
 ## Segurança e Qualidade
 
-- `.gitignore` exclui ambientes virtuais, dados brutos e processados, modelos, logs e arquivos de segredo; apenas `mapa_predito.png` e `metricas_cv.json` ficam versionados em `outputs/`.
+- `.gitignore` exclui ambientes virtuais, dados brutos e processados, modelos, logs e arquivos de segredo; apenas `mapa_predito.png`, `metricas_cv.json` e `feature_importance.csv` ficam versionados em `outputs/`.
 - O pipeline não usa credenciais nem variáveis de ambiente.
 - Validação explícita: o ETL aborta com erro se o número de comprimentos de onda não coincidir com o número de bandas, e a validação cruzada falha se houver menos blocos que folds.
 - Não há testes automatizados.
@@ -151,7 +151,7 @@ O projeto não usa variáveis de ambiente. Toda a configuração fica em `config
 
 ## Resultados e Limitações Conhecidas
 
-- **Resultados verificados (Indian Pines, validação espacial com 5 folds, média):** OA 0,824, AA 0,797, Macro-F1 0,790 e Kappa 0,798, com 245 features e 68 blocos de 16x16. O pipeline completo rodou em 42,5 s em CPU. Valores por fold em [outputs/metricas_cv.json](outputs/metricas_cv.json) e mapa temático abaixo ([outputs/mapa_predito.png](outputs/mapa_predito.png)):
+- **Resultados verificados (Indian Pines, validação espacial com 5 folds, média):** OA 0,824, AA 0,797, Macro-F1 0,790 e Kappa 0,798, com 245 features e 68 blocos de 16x16. O pipeline completo rodou em 42,5 s em CPU. Valores por fold em [outputs/metricas_cv.json](outputs/metricas_cv.json), top 30 features em [outputs/feature_importance.csv](outputs/feature_importance.csv) e mapa temático abaixo ([outputs/mapa_predito.png](outputs/mapa_predito.png)):
 
 ![Mapa temático predito no Indian Pines](outputs/mapa_predito.png)
 - **Comparação com o baseline anterior:** a primeira versão (bandas e índices com média 3x3, blocos 32x32, `GroupKFold`) obteve OA 0,597 e Macro-F1 0,502. As features, o tamanho de bloco e o particionador mudaram juntos, então a diferença não isola o efeito de cada mudança.
