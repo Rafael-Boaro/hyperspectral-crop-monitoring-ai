@@ -2,9 +2,45 @@
 
 Pipeline em Python (CPU) que transforma cubos hiperespectrais em classificação de cobertura agrícola, com validação espacial que evita resultados inflados por vazamento entre pixels vizinhos. Desenvolvido pela equipe Código R para a competição AI4SDGs 2026, Track 3.
 
-**Equipe:** Codigo R (Team ID: AI4SDGs-122)  
+**Equipe:** Código R (Team ID: AI4SDGs-122)  
 **Trilha:** Track 3 - Hyperspectral Crop Monitoring  
-**Papel:** Lider Tecnico (Team Leader) e Engenheiro de Dados / Engenheiro de IA
+**Papel:** Líder Técnico (Team Leader) e Engenheiro de Dados / Engenheiro de IA
+
+## Apresentação e Documento do Projeto
+
+A apresentação oficial da proposta submetida à competição **AI4SDGs 2026 (Track 3)** — *AgriSpectrum 3D: Edge-ready hyperspectral crop intelligence from orbit to farm* (Team Código R — Rafael Paolielo Boaro e Renan Azarias) — está disponível no repositório:
+
+- **Documento completo em PDF (12 slides):** [docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf](docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf)
+
+> **Escopo entre documento e código:** o PDF apresenta a visão completa da solução proposta pela equipe (incluindo arquitetura alvo com 3D-CNN para inferência orbital/edge). Este repositório implementa e valida o **pipeline baseline supervisionado em CPU (ETL + PCA + LightGBM com validação espacial)**; a 3D-CNN ainda não faz parte do código atual.
+
+<details>
+<summary>Ver os slides da apresentação (12 slides)</summary>
+
+<table>
+<tr>
+<td align="center"><img src="docs/slides/slide-01.png" width="320" alt="Slide 1: AgriSpectrum 3D"><br><sub>Slide 1: AgriSpectrum 3D — Team Código R</sub></td>
+<td align="center"><img src="docs/slides/slide-02.png" width="320" alt="Slide 2: The Invisible Window — 14 Days"><br><sub>Slide 2: The Invisible Window (14 dias)</sub></td>
+<td align="center"><img src="docs/slides/slide-03.png" width="320" alt="Slide 3: Why Farmers Act Too Late"><br><sub>Slide 3: Why Farmers Act Too Late</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/slides/slide-04.png" width="320" alt="Slide 4: From Raw Imagery to Decisions"><br><sub>Slide 4: From Raw Imagery to Decisions</sub></td>
+<td align="center"><img src="docs/slides/slide-05.png" width="320" alt="Slide 5: Orbital Data Meets Lightweight 3D AI"><br><sub>Slide 5: Orbital Data Meets Lightweight 3D AI</sub></td>
+<td align="center"><img src="docs/slides/slide-06.png" width="320" alt="Slide 6: End-to-End Orbital Pipeline"><br><sub>Slide 6: End-to-End Orbital Pipeline</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/slides/slide-07.png" width="320" alt="Slide 7: Why Hyperspectral Wins Early"><br><sub>Slide 7: Why Hyperspectral Wins Early (200+ bandas)</sub></td>
+<td align="center"><img src="docs/slides/slide-08.png" width="320" alt="Slide 8: Early Signals Detected"><br><sub>Slide 8: Early Signals Detected</sub></td>
+<td align="center"><img src="docs/slides/slide-09.png" width="320" alt="Slide 9: Who Benefits Directly"><br><sub>Slide 9: Who Benefits Directly</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/slides/slide-10.png" width="320" alt="Slide 10: Aligned With Global SDGs"><br><sub>Slide 10: Aligned With Global SDGs (ODS 2, 12 e 13)</sub></td>
+<td align="center"><img src="docs/slides/slide-11.png" width="320" alt="Slide 11: Built for Real Fields"><br><sub>Slide 11: Built for Real Fields — Team Código R</sub></td>
+<td align="center"><img src="docs/slides/slide-12.png" width="320" alt="Slide 12: Let's Build Space AI Together"><br><sub>Slide 12: Let's Build Space AI Together</sub></td>
+</tr>
+</table>
+
+</details>
 
 ## Contexto e Problema
 
@@ -60,13 +96,14 @@ cubo (H, W, B)
 | Índices espectrais | spyndex | Catálogo de índices (NDVI, NDWI, NDRE, SAVI) aplicado a arrays |
 | Modelagem | LightGBM, scikit-learn | Classificador gradient boosting, PCA, `StratifiedGroupKFold` e métricas |
 | Configuração | PyYAML | Descrição de sensor, janelas, split e hiperparâmetros por arquivo |
+| Download | requests | Download automatizado dos datasets configurados em YAML |
 | Visualização | Matplotlib | Mapa temático predito |
 
 Dependências presentes em `requirements.txt` e ainda sem uso no pipeline atual: `spectral` e `optuna` (busca de hiperparâmetros, ainda não integrada).
 
 ## Decisões Técnicas e Trade-offs
 
-- **LightGBM em CPU em vez de rede neural.** O pitch da equipe (`docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf`) descreve uma abordagem final com 3D-CNN. Este repositório contém o baseline supervisionado, que roda sem GPU e valida o fluxo de ponta a ponta. A 3D-CNN não está implementada aqui.
+- **LightGBM em CPU em vez de rede neural.** O pitch da equipe ([docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf](docs/AgriSpectrum_3D_STAR-VISION_2026_AI4SDGs.pdf)) descreve uma abordagem final com 3D-CNN. Este repositório contém o baseline supervisionado, que roda sem GPU e valida o fluxo de ponta a ponta. A 3D-CNN não está implementada aqui.
 - **Validação por blocos em vez de split aleatório.** Resulta em números menores, porém realistas, dada a autocorrelação espacial.
 - **PCA ajustada na cena inteira, sem usar rótulos.** Simplifica o fluxo, mas a transformação enxerga também pixels que depois caem na validação.
 - **Configuração por YAML.** Cada sensor tem seu arquivo, com saídas separadas para não sobrescrever os resultados do Indian Pines.
@@ -114,7 +151,9 @@ O projeto não usa variáveis de ambiente. Toda a configuração fica em `config
 
 ## Resultados e Limitações Conhecidas
 
-- **Resultados verificados (Indian Pines, validação espacial com 5 folds, média):** OA 0,824, AA 0,797, Macro-F1 0,790 e Kappa 0,798, com 245 features e 68 blocos de 16x16. O pipeline completo rodou em 42,5 s em CPU. Valores por fold em `outputs/metricas_cv.json` e mapa em `outputs/mapa_predito.png`.
+- **Resultados verificados (Indian Pines, validação espacial com 5 folds, média):** OA 0,824, AA 0,797, Macro-F1 0,790 e Kappa 0,798, com 245 features e 68 blocos de 16x16. O pipeline completo rodou em 42,5 s em CPU. Valores por fold em [outputs/metricas_cv.json](outputs/metricas_cv.json) e mapa temático abaixo ([outputs/mapa_predito.png](outputs/mapa_predito.png)):
+
+![Mapa temático predito no Indian Pines](outputs/mapa_predito.png)
 - **Comparação com o baseline anterior:** a primeira versão (bandas e índices com média 3x3, blocos 32x32, `GroupKFold`) obteve OA 0,597 e Macro-F1 0,502. As features, o tamanho de bloco e o particionador mudaram juntos, então a diferença não isola o efeito de cada mudança.
 - **Limitações conhecidas:**
   - O código só foi executado com o Indian Pines; os GeoTIFFs oficiais OSE-HS01/HS02 ainda não foram processados.
