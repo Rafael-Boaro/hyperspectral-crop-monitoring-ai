@@ -1,9 +1,9 @@
-"""Divisão espacial em blocos (tiles) + GroupKFold, para evitar vazamento espacial."""
+"""Divisão espacial em blocos (tiles) + StratifiedGroupKFold, para evitar vazamento espacial."""
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import StratifiedGroupKFold
 
 
 def add_block_id(df: pd.DataFrame, block_size: int) -> pd.DataFrame:
@@ -14,8 +14,13 @@ def add_block_id(df: pd.DataFrame, block_size: int) -> pd.DataFrame:
     return df
 
 
-def spatial_group_kfold(df: pd.DataFrame, n_splits: int, block_size: int):
-    """Gera (train_idx, val_idx) posicionais; todos os pixels de um bloco ficam no mesmo fold."""
+def spatial_group_kfold(df: pd.DataFrame, n_splits: int, block_size: int, seed: int = 42):
+    """Gera (train_idx, val_idx) posicionais com StratifiedGroupKFold.
+
+    Todos os pixels de um bloco ficam no mesmo fold (sem vazamento espacial) e o
+    algoritmo tenta equilibrar a proporção de cada classe entre os folds, o que
+    ajuda classes raras a aparecerem no treino e na validação.
+    """
     df = df if "block_id" in df.columns else add_block_id(df, block_size)
     groups = df["block_id"].to_numpy()
     n_groups = len(np.unique(groups))
@@ -23,5 +28,5 @@ def spatial_group_kfold(df: pd.DataFrame, n_splits: int, block_size: int):
         raise ValueError(
             f"Só há {n_groups} blocos espaciais para {n_splits} folds. Reduza split.block_size ou n_splits."
         )
-    gkf = GroupKFold(n_splits=n_splits)
-    yield from gkf.split(df, df["classe"], groups)
+    sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    yield from sgkf.split(df, df["classe"], groups)

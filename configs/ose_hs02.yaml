@@ -24,6 +24,8 @@ savi_L: 0.5
 
 preprocess:
   spatial_mean_window: 3
+  window_sizes: [3, 5]
+  pca_components: 5
 
 paths:
   dataset: data/processed/dataset_ose_hs02.parquet
@@ -31,6 +33,7 @@ paths:
   model: models/lgbm_ose_hs02.txt
   map_png: outputs/mapa_predito_ose_hs02.png
   metrics_json: outputs/metricas_cv_ose_hs02.json
+  feature_importance_csv: outputs/feature_importance_ose_hs02.csv
 
 split:
   block_size: 32                               # TODO: ajustar à resolução/tamanho da cena

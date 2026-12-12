@@ -37,7 +37,9 @@ indices: [NDVI, NDWI, NDRE, SAVI]
 savi_L: 0.5
 
 preprocess:
-  spatial_mean_window: 3                       # média espacial 3x3 (uniform_filter) no cubo 3D
+  spatial_mean_window: 3                       # média espacial 3x3 das bandas L2-normalizadas (cubo 3D)
+  window_sizes: [3, 5]                         # janelas p/ média e desvio padrão de índices e PCs
+  pca_components: 5                            # nº de componentes principais (PCA não supervisionada)
 
 paths:
   dataset: data/processed/dataset_pronto.parquet
@@ -45,10 +47,11 @@ paths:
   model: models/lgbm_baseline.txt
   map_png: outputs/mapa_predito.png
   metrics_json: outputs/metricas_cv.json
+  feature_importance_csv: outputs/feature_importance.csv
 
 split:
-  block_size: 32                               # tile espacial de 32x32 pixels
-  n_splits: 5                                  # GroupKFold sobre block_id
+  block_size: 16                               # tile espacial de 16x16 pixels
+  n_splits: 5                                  # StratifiedGroupKFold sobre block_id
 
 lightgbm:
   # class_weight='balanced', n_jobs=-1 e random_state=42 são fixados em train_lgbm.py
@@ -62,3 +65,8 @@ lightgbm:
   colsample_bytree: 0.5
   reg_lambda: 1.0
   verbose: -1
+
+# Resultado da baseline anterior (GroupKFold, block_size 32, sem textura/PCA), usado só para comparar no log.
+baseline_reference:
+  OA: 0.597
+  MacroF1: 0.502
